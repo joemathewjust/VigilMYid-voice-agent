@@ -1,5 +1,6 @@
 """SQLite store for calls, appointments, feedback and outbound call requests."""
 import json
+import os
 import sqlite3
 import secrets
 from datetime import datetime, timezone
@@ -64,6 +65,9 @@ def now_iso():
 
 class Store:
     def __init__(self, path):
+        folder = os.path.dirname(path)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
