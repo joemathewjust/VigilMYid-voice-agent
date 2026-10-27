@@ -1,0 +1,5 @@
+anthropic>=1.15
+flask>=3.0
+twilio>=9.0
+gunicorn>=22.0
+pytest>=8.0

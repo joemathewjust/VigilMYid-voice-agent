@@ -1,0 +1,31 @@
+# One-click deploy on Render (render.com): New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: vigilmyid-voice-agent
+    runtime: docker
+    plan: starter            # free plans sleep, which would drop calls
+    region: singapore        # closest Render region to Australia
+    healthCheckPath: /health
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: VOICE_DRY_RUN
+        value: "1"
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_NUMBER
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: TEAM_EMAIL
+        sync: false
+      - key: COMPLAINTS_EMAIL
+        sync: false
+      - key: ADMIN_TOKEN
+        generateValue: true

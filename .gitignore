@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.db
+outbox/
+.env
+.env.local
+.pytest_cache/
