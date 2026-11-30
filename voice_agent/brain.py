@@ -3,6 +3,7 @@ import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import sys
 import anthropic
 
 from .compliance import OUTBOUND_PURPOSES, RECORDING_NOTICE
@@ -105,7 +106,8 @@ class Brain:
         for _ in range(6):
             try:
                 resp = self._create(system, messages)
-            except anthropic.APIError:
+            except anthropic.APIError as e:
+                print(f"[claude api error] {type(e).__name__}: {e}", file=sys.stderr, flush=True)
                 spoken = ["Sorry, I'm having trouble on my end. Let me take a message so the team can call you back."]
                 tools.actions.setdefault("fallback", "api_error")
                 break

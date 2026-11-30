@@ -72,6 +72,8 @@ def outbox(s):
         return []
     out = []
     for name in sorted(os.listdir(s.outbox_dir)):
+        if not name.endswith(".eml"):
+            continue
         with open(os.path.join(s.outbox_dir, name), "rb") as fh:
             out.append(email.message_from_bytes(fh.read()))
     return out
@@ -109,6 +111,11 @@ def test_booking_then_complaint_then_hangup_emails_team(make_app):
     store = app.config["store"]
     [appt] = store.find_appointments(phone="+61412345678")
     assert appt["starts_at"] == slot and appt["name"] == "Sam Lee"
+
+    [sms] = [n for n in os.listdir(s.outbox_dir) if n.startswith("sms-")]
+    with open(os.path.join(s.outbox_dir, sms)) as fh:
+        sms_body = fh.read()
+    assert "To: +61412345678" in sms_body and appt["ref"] in sms_body and "is booked for" in sms_body
 
     mails = outbox(s)
     assert len(mails) == 1 and mails[0]["To"] == "complaints@example.com"
