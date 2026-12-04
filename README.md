@@ -4,7 +4,8 @@ Answers the company phone, talks with callers using Claude, and:
 
 - **takes feedback and complaints** and emails each one to the team straight away
   (complaints go to `COMPLAINTS_EMAIL`, everything else to `TEAM_EMAIL`)
-- **books, finds, reschedules and cancels appointments** in its own calendar
+- **books, finds, reschedules and cancels appointments** in its own calendar, and texts the
+  caller's mobile a confirmation with the time and booking reference (`voice_agent/sms.py`)
 - **makes outbound calls** for reminders, booking changes and complaint call-backs
 - **emails a summary of every call** (what happened, bookings, feedback, full transcript)
 - **puts callers through to a person** when they ask, or takes a message if no one is set up
@@ -41,6 +42,11 @@ python3 -m voice_agent call --to 0412345678 --purpose appointment_reminder --nam
 
 `simulate` runs the real webhooks and real Claude; only the phone line is replaced by your
 keyboard. Emails it would send land in `outbox/`.
+
+## Typed demo on a Mac
+
+`bash run-demo.command` sets up a virtualenv, checks your Claude API key, and lets you chat as a
+caller. Test mode is forced on; texts and emails land in `outbox/`.
 
 ## Going live
 
