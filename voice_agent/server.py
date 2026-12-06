@@ -149,6 +149,9 @@ def create_app(settings=None, client=None, twilio_client=None):
         return mailer.send(s.team_email, subject, body)
 
     app.config["finish_call"] = finish_call
+    app.config["demo_started"] = {}
+    from .demo import bp as demo_bp
+    app.register_blueprint(demo_bp)
 
     @app.post("/admin/outbound")
     @admin_only

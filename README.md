@@ -48,6 +48,14 @@ keyboard. Emails it would send land in `outbox/`.
 `bash run-demo.command` sets up a virtualenv, checks your Claude API key, and lets you chat as a
 caller. Test mode is forced on; texts and emails land in `outbox/`.
 
+## Talk to it in a browser
+
+`bash run-voice-demo.command` starts the server on your Mac and opens `/demo`: a page with a mic
+button that uses the browser's speech recognition and voice, and the same Claude brain and tools as a
+phone call. Texts and emails it would send show on the page. On a server, set `DEMO_KEY` and open
+`https://<server>/demo?key=<DEMO_KEY>`; set `EMAIL_LIVE=1` (with SMTP settings) to send real emails
+while calls and texts stay in test mode.
+
 ## Going live
 
 1. **Twilio**: create an account, complete the Australian regulatory bundle (proof of

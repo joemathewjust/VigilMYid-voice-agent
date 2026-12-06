@@ -212,3 +212,27 @@ def test_tools_are_strict_schemas():
 def test_spoken_number():
     assert spoken_number("+61290001234") == "0 2, 9 0 0 0, 1 2 3 4"
     assert spoken_number("+61412345678") == "0 4 1 2, 3 4 5, 6 7 8"
+
+
+def test_browser_demo_needs_key_and_runs_a_call(make_app):
+    day = next_weekday()
+    app, web, fake, s = make_app([
+        [tool("check_availability", date=day)],
+        [text("10 am is free. Shall I book it?")],
+        [tool("book_appointment", name="Joe", phone=None, email=None, kind="consultation",
+              starts_at=f"{day}T10:00", notes=None)],
+        [text("Booked. A text is on its way.")],
+    ])
+    assert web.get("/demo").status_code == 404          # off without DEMO_KEY
+    s.demo_key = "k1"
+    assert web.get("/demo?key=wrong").status_code == 404
+    assert web.get("/demo?key=k1").status_code == 200
+    hdr = {"X-Demo-Key": "k1"}
+    r = web.post("/demo/start", json={"phone": "0412 345 678"}, headers=hdr).get_json()
+    assert r["sid"].startswith("WEB-") and "automated assistant" in r["say"]
+    web.post("/demo/say", json={"sid": r["sid"], "text": "Book me in"}, headers=hdr)
+    out = web.post("/demo/say", json={"sid": r["sid"], "text": "Yes, Joe"}, headers=hdr).get_json()
+    assert out["say"] == "Booked. A text is on its way."
+    assert any(x["kind"] == "text" and x["to"] == "+61412345678" for x in out["sent"])
+    end = web.post("/demo/end", json={"sid": r["sid"]}, headers=hdr).get_json()
+    assert any(x["kind"] == "email" and x["to"] == "team@example.com" for x in end["sent"])

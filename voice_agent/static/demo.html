@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VigilMyID Receptionist</title>
+<style>
+  :root { --bg:#0c0c0d; --panel:#151517; --line:#2a2a2e; --text:#f2efe8; --muted:#9a968d; --gold:#c9a45c; --gold2:#e3c789; --me:#1e1e22; --err:#e07a6a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding:20px 16px 8px; text-align:center; }
+  header h1 { margin:0; font:600 22px/1.2 Georgia, serif; letter-spacing:.04em; color:var(--gold2); }
+  header p { margin:6px 0 0; color:var(--muted); font-size:14px; }
+  main { max-width:980px; margin:0 auto; padding:12px 16px 40px; display:grid; gap:16px; grid-template-columns: 1fr; }
+  @media (min-width: 860px) { main { grid-template-columns: 1.4fr 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .card h2 { margin:0 0 10px; font-size:13px; text-transform:uppercase; letter-spacing:.12em; color:var(--gold); font-weight:600; }
+  #log { min-height:320px; max-height:55vh; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+  .msg { padding:10px 12px; border-radius:12px; max-width:88%; white-space:pre-wrap; }
+  .agent { background:#1b1913; border:1px solid #3a3222; align-self:flex-start; }
+  .me { background:var(--me); align-self:flex-end; }
+  .note { color:var(--muted); font-size:13px; align-self:center; text-align:center; }
+  .controls { display:flex; gap:12px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  button { font:inherit; border-radius:999px; border:1px solid var(--gold); background:transparent; color:var(--gold2); padding:10px 18px; cursor:pointer; }
+  button.primary { background:var(--gold); color:#141210; font-weight:600; }
+  button:disabled { opacity:.4; cursor:default; }
+  #mic { width:72px; height:72px; border-radius:50%; padding:0; font-size:28px; display:grid; place-items:center; }
+  #mic.on { background:var(--gold); color:#141210; box-shadow:0 0 0 8px rgba(201,164,92,.18); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 14px rgba(201,164,92,.06); } }
+  #status { color:var(--muted); font-size:14px; flex:1; min-width:160px; }
+  input { font:inherit; background:#0f0f11; border:1px solid var(--line); color:var(--text); border-radius:10px; padding:10px 12px; width:100%; }
+  label { font-size:14px; color:var(--muted); display:block; margin-bottom:6px; }
+  .row { display:flex; gap:10px; margin-top:12px; }
+  .row input { flex:1; }
+  .sent { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
+  .sent:first-of-type { border-top:0; }
+  .sent b { color:var(--gold2); font-weight:600; }
+  .sent pre { white-space:pre-wrap; font:13px/1.45 ui-monospace, Menlo, monospace; color:#d6d2c8; margin:6px 0 0; max-height:220px; overflow:auto; }
+  .tip { color:var(--muted); font-size:13px; margin-top:10px; }
+  .hidden { display:none; }
+  .err { color:var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <h1>VigilMyID Receptionist</h1>
+  <p>Talk to the phone assistant through your browser, exactly as a caller would.</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Call</h2>
+    <div id="setup">
+      <label for="phone">Your mobile (so the booking text is addressed to you)</label>
+      <input id="phone" inputmode="tel" placeholder="04xx xxx xxx" autocomplete="tel">
+      <div class="controls"><button class="primary" id="startBtn">Start call</button>
+        <span id="support" class="tip"></span></div>
+    </div>
+    <div id="callArea" class="hidden">
+      <div id="log"></div>
+      <div class="controls">
+        <button id="mic" title="Tap to talk">🎙</button>
+        <span id="status">Connecting…</span>
+        <button id="endBtn">Hang up</button>
+      </div>
+      <div class="row"><input id="typed" placeholder="Or type here and press Enter"><button id="sendBtn">Send</button></div>
+      <p class="tip">Hands-free: after the assistant speaks, it listens again automatically. Tap the mic to talk at any time.</p>
+    </div>
+  </section>
+  <section class="card">
+    <h2>What got sent</h2>
+    <div id="sentList"><p class="tip">Booking texts and emails to your team appear here as they happen. The call summary arrives when you hang up.</p></div>
+    <p class="tip" id="modeNote"></p>
+  </section>
+</main>
+<script>
+const key = new URLSearchParams(location.search).get("key") || "";
+const $ = id => document.getElementById(id);
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let sid = null, rec = null, listening = false, busy = false, ended = false, voice = null;
+
+if (!Rec) $("support").textContent = "Voice input isn't supported in this browser. Use Chrome or Safari, or type instead.";
+
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find(v => v.lang === "en-AU" && /natural|premium|enhanced|karen|catherine/i.test(v.name))
+       || vs.find(v => v.lang === "en-AU") || vs.find(v => v.lang.startsWith("en-GB")) || vs.find(v => v.lang.startsWith("en")) || null;
+}
+pickVoice(); speechSynthesis.onvoiceschanged = pickVoice;
+
+function add(cls, text) {
+  const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+}
+function status(t, isErr) { $("status").textContent = t; $("status").className = isErr ? "err" : ""; }
+
+async function api(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Key": key }, body: JSON.stringify(body || {}) });
+  if (!r.ok) throw new Error("Server said " + r.status);
+  return r.json();
+}
+
+function speak(text) {
+  return new Promise(res => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/\(On a real call[^)]*\)/, ""));
+    if (voice) u.voice = voice; u.lang = "en-AU"; u.rate = 1.02;
+    u.onend = res; u.onerror = res;
+    status("Speaking…"); speechSynthesis.speak(u);
+  });
+}
+
+function showSent(items) {
+  if (!items || !items.length) return;
+  const box = $("sentList"); box.innerHTML = "";
+  items.forEach(it => {
+    const d = document.createElement("div"); d.className = "sent";
+    const title = it.kind === "text" ? "Text message to " + it.to : "Email to " + it.to;
+    d.innerHTML = "<b></b><div></div><pre></pre>";
+    d.querySelector("b").textContent = title;
+    d.querySelector("div").textContent = it.subject || "";
+    d.querySelector("pre").textContent = it.body;
+    box.appendChild(d);
+  });
+}
+
+function listen() {
+  if (!Rec || ended || busy) return;
+  speechSynthesis.cancel();
+  rec = new Rec(); rec.lang = "en-AU"; rec.interimResults = true; rec.continuous = false;
+  let finalText = "";
+  rec.onresult = e => {
+    let interim = "";
+    for (const r of e.results) { if (r.isFinal) finalText = r[0].transcript; else interim += r[0].transcript; }
+    status(interim ? "Hearing: " + interim : "Listening…");
+  };
+  rec.onerror = e => { if (e.error === "not-allowed") status("Microphone blocked. Allow it in the address bar, or type instead.", true); };
+  rec.onend = () => { listening = false; $("mic").classList.remove("on"); if (finalText.trim()) send(finalText.trim()); else if (!busy && !ended) status("Tap the mic to talk"); };
+  listening = true; $("mic").classList.add("on"); status("Listening…");
+  try { rec.start(); } catch (_) {}
+}
+
+async function send(text) {
+  if (!sid || ended || busy) return;
+  busy = true; add("me", text); status("Thinking…");
+  try {
+    const r = await api("/demo/say", { sid, text });
+    add("agent", r.say); showSent(r.sent);
+    await speak(r.say);
+    if (r.ended) return finish();
+  } catch (e) { status(e.message, true); }
+  busy = false;
+  if (!ended) listen();
+}
+
+async function finish() {
+  if (ended) return; ended = true; busy = true;
+  if (rec) try { rec.abort(); } catch (_) {}
+  speechSynthesis.cancel();
+  $("mic").disabled = $("endBtn").disabled = $("sendBtn").disabled = $("typed").disabled = true;
+  add("note", "Call ended. Writing the summary for your team…"); status("Call ended");
+  try { const r = await api("/demo/end", { sid }); showSent(r.sent); add("note", "Summary done. Reload the page to start another call."); }
+  catch (e) { add("note", "Couldn't send the summary: " + e.message); }
+}
+
+$("startBtn").onclick = async () => {
+  $("startBtn").disabled = true;
+  try {
+    const r = await api("/demo/start", { phone: $("phone").value });
+    sid = r.sid;
+    $("modeNote").textContent = r.dry_run
+      ? (r.email_live ? "Test mode: emails are really sent; texts and calls are shown here only." : "Test mode: nothing is really sent. Everything shows here instead.")
+      : "Live mode: texts and emails are really sent.";
+    $("setup").classList.add("hidden"); $("callArea").classList.remove("hidden");
+    add("agent", r.say); await speak(r.say); listen();
+  } catch (e) { $("support").textContent = "Couldn't start: " + e.message + ". Check the link includes the key."; $("startBtn").disabled = false; }
+};
+$("mic").onclick = () => { if (listening) { try { rec.stop(); } catch (_) {} } else if (!busy) listen(); };
+$("endBtn").onclick = finish;
+$("sendBtn").onclick = () => { const v = $("typed").value.trim(); if (v) { $("typed").value = ""; if (rec) try { rec.abort(); } catch (_) {} send(v); } };
+$("typed").addEventListener("keydown", e => { if (e.key === "Enter") $("sendBtn").click(); });
+</script>
+</body>
+</html>

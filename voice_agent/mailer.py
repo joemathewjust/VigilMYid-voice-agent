@@ -17,7 +17,7 @@ class Mailer:
         if reply_to:
             msg["Reply-To"] = reply_to
         msg.set_content(body)
-        if self.s.dry_run or not self.s.smtp_password:
+        if (self.s.dry_run and not self.s.email_live) or not self.s.smtp_password:
             os.makedirs(self.s.outbox_dir, exist_ok=True)
             name = datetime.now().strftime("%Y%m%d-%H%M%S-%f") + ".eml"
             path = os.path.join(self.s.outbox_dir, name)

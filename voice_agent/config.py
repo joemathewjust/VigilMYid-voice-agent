@@ -48,6 +48,10 @@ class Settings:
     db_path: str = field(default_factory=lambda: _env("VOICE_DB", "voice_agent.db"))
     outbox_dir: str = field(default_factory=lambda: _env("VOICE_OUTBOX", "outbox"))
     admin_token: str = field(default_factory=lambda: _env("ADMIN_TOKEN"))
+    # Browser voice demo at /demo?key=...; off unless a key is set.
+    demo_key: str = field(default_factory=lambda: _env("DEMO_KEY"))
+    # Send real emails even while VOICE_DRY_RUN is on (calls and texts stay off).
+    email_live: bool = field(default_factory=lambda: _flag("EMAIL_LIVE", False))
     # DNCR wash results file (CSV of numbers registered on the Do Not Call Register).
     dncr_file: str = field(default_factory=lambda: _env("DNCR_FILE", ""))
 
