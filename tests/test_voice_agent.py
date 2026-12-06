@@ -236,3 +236,11 @@ def test_browser_demo_needs_key_and_runs_a_call(make_app):
     assert any(x["kind"] == "text" and x["to"] == "+61412345678" for x in out["sent"])
     end = web.post("/demo/end", json={"sid": r["sid"]}, headers=hdr).get_json()
     assert any(x["kind"] == "email" and x["to"] == "team@example.com" for x in end["sent"])
+
+
+def test_demo_realistic_voice_is_off_without_elevenlabs_key(make_app):
+    app, web, fake, s = make_app([])
+    s.demo_key, s.elevenlabs_api_key = "k1", ""
+    r = web.post("/demo/start", json={}, headers={"X-Demo-Key": "k1"}).get_json()
+    assert r["realistic_voice"] is False
+    assert web.post("/demo/tts", json={"text": "hi"}, headers={"X-Demo-Key": "k1"}).status_code == 404

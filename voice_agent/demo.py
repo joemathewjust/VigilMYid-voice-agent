@@ -2,11 +2,14 @@
 The browser does speech-to-text and text-to-speech; this module runs the same Brain and tools
 as a phone call. Enabled only when DEMO_KEY is set, and every request must carry that key."""
 import hmac
+import json
+import urllib.error
+import urllib.request
 import os
 import secrets
 import time
 
-from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory
+from flask import Blueprint, Response, abort, current_app, jsonify, request, send_from_directory
 
 from .brain import greeting
 from .compliance import normalise_au
@@ -63,7 +66,7 @@ def start():
     store.start_call(sid, "inbound", phone)
     line = greeting(s)
     store.save_conversation(sid, brain.opening_messages(store.get_call(sid), line), [{"who": "assistant", "text": line}])
-    return jsonify(sid=sid, say=line, dry_run=s.dry_run, email_live=s.email_live and bool(s.smtp_password))
+    return jsonify(sid=sid, say=line, dry_run=s.dry_run, realistic_voice=bool(s.elevenlabs_api_key), email_live=s.email_live and bool(s.smtp_password))
 
 
 @bp.post("/demo/say")
@@ -91,3 +94,28 @@ def end():
         abort(404)
     result = current_app.config["finish_call"](sid)
     return jsonify(summary=result, sent=_outbox_since(sid))
+
+
+@bp.post("/demo/tts")
+def tts():
+    """Speaks a reply with ElevenLabs and returns MP3. The key stays on the server."""
+    _check_key()
+    s = current_app.config["settings"]
+    if not s.elevenlabs_api_key:
+        abort(404)
+    text = ((request.get_json(silent=True) or {}).get("text") or "")[:1500]
+    req = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{s.elevenlabs_voice_id}?output_format=mp3_44100_128",
+        data=json.dumps({"text": text, "model_id": s.elevenlabs_model,
+                         "voice_settings": {"stability": 0.45, "similarity_boost": 0.8, "style": 0.15}}).encode(),
+        headers={"xi-api-key": s.elevenlabs_api_key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return Response(r.read(), mimetype="audio/mpeg")
+    except urllib.error.HTTPError as e:
+        print(f"[elevenlabs error] {e.code}: {e.read()[:300]!r}", flush=True)
+        abort(502)
+    except urllib.error.URLError as e:
+        print(f"[elevenlabs error] {e}", flush=True)
+        abort(502)

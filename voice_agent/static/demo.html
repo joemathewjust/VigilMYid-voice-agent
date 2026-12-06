@@ -99,14 +99,32 @@ async function api(path, body) {
   return r.json();
 }
 
-function speak(text) {
+let realistic = false, audio = null;
+function browserSpeak(text) {
   return new Promise(res => {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/\(On a real call[^)]*\)/, ""));
+    const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice; u.lang = "en-AU"; u.rate = 1.02;
     u.onend = res; u.onerror = res;
-    status("Speaking…"); speechSynthesis.speak(u);
+    speechSynthesis.speak(u);
   });
+}
+async function speak(text) {
+  text = text.replace(/\(On a real call[^)]*\)/, "");
+  status("Speaking…");
+  if (realistic) {
+    try {
+      const r = await fetch("/demo/tts", { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Key": key }, body: JSON.stringify({ text }) });
+      if (!r.ok) throw new Error(r.status);
+      const url = URL.createObjectURL(await r.blob());
+      if (audio) audio.pause();
+      audio = new Audio(url);
+      await new Promise(res => { audio.onended = res; audio.onerror = res; audio.play().catch(res); });
+      URL.revokeObjectURL(url);
+      return;
+    } catch (e) { console.warn("Realistic voice failed, using browser voice", e); }
+  }
+  return browserSpeak(text);
 }
 
 function showSent(items) {
@@ -125,7 +143,7 @@ function showSent(items) {
 
 function listen() {
   if (!Rec || ended || busy) return;
-  speechSynthesis.cancel();
+  speechSynthesis.cancel(); if (audio) audio.pause();
   rec = new Rec(); rec.lang = "en-AU"; rec.interimResults = true; rec.continuous = false;
   let finalText = "";
   rec.onresult = e => {
@@ -166,10 +184,11 @@ $("startBtn").onclick = async () => {
   $("startBtn").disabled = true;
   try {
     const r = await api("/demo/start", { phone: $("phone").value });
-    sid = r.sid;
+    sid = r.sid; realistic = !!r.realistic_voice;
     $("modeNote").textContent = r.dry_run
       ? (r.email_live ? "Test mode: emails are really sent; texts and calls are shown here only." : "Test mode: nothing is really sent. Everything shows here instead.")
       : "Live mode: texts and emails are really sent.";
+    $("modeNote").textContent += r.realistic_voice ? " Voice: ElevenLabs." : " Voice: your computer's built-in voice.";
     $("setup").classList.add("hidden"); $("callArea").classList.remove("hidden");
     add("agent", r.say); await speak(r.say); listen();
   } catch (e) { $("support").textContent = "Couldn't start: " + e.message + ". Check the link includes the key."; $("startBtn").disabled = false; }

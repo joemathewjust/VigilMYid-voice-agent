@@ -50,6 +50,10 @@ class Settings:
     admin_token: str = field(default_factory=lambda: _env("ADMIN_TOKEN"))
     # Browser voice demo at /demo?key=...; off unless a key is set.
     demo_key: str = field(default_factory=lambda: _env("DEMO_KEY"))
+    # Realistic voice for the browser demo (ElevenLabs). Blank key = browser's own voice.
+    elevenlabs_api_key: str = field(default_factory=lambda: _env("ELEVENLABS_API_KEY"))
+    elevenlabs_voice_id: str = field(default_factory=lambda: _env("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM"))
+    elevenlabs_model: str = field(default_factory=lambda: _env("ELEVENLABS_MODEL", "eleven_flash_v2_5"))
     # Send real emails even while VOICE_DRY_RUN is on (calls and texts stay off).
     email_live: bool = field(default_factory=lambda: _flag("EMAIL_LIVE", False))
     # DNCR wash results file (CSV of numbers registered on the Do Not Call Register).

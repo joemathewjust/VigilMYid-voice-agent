@@ -18,6 +18,18 @@ if [ -z "$ANTHROPIC_API_KEY" ]; then
   echo "It won't show as you paste, and it isn't saved anywhere."
   read -s -p "Key: " ANTHROPIC_API_KEY; echo
 fi
+if [ -z "$ELEVENLABS_API_KEY" ]; then
+  echo
+  echo "Optional, for a realistic voice: paste your ElevenLabs API key"
+  echo "(elevenlabs.io > Developers > API keys). Or just press Enter to use your Mac's voice."
+  read -s -p "ElevenLabs key: " ELEVENLABS_API_KEY; echo
+fi
+if [ -n "$ELEVENLABS_API_KEY" ] && [ -z "$ELEVENLABS_VOICE_ID" ]; then
+  echo "Optional: paste an ElevenLabs voice ID (Voices > pick one > Copy voice ID), or press Enter for the default."
+  read -p "Voice ID: " ELEVENLABS_VOICE_ID
+  [ -z "$ELEVENLABS_VOICE_ID" ] && unset ELEVENLABS_VOICE_ID
+fi
+export ELEVENLABS_API_KEY ELEVENLABS_VOICE_ID
 DEMO_KEY=$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 16)
 export ANTHROPIC_API_KEY DEMO_KEY VOICE_DRY_RUN=1 VOICE_DB=demo.db TEAM_EMAIL=joemattjust2003@gmail.com
 echo "Checking the key..."
