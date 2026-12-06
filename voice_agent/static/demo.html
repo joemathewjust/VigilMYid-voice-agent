@@ -115,14 +115,17 @@ async function speak(text) {
   if (realistic) {
     try {
       const r = await fetch("/demo/tts", { method: "POST", headers: { "Content-Type": "application/json", "X-Demo-Key": key }, body: JSON.stringify({ text }) });
-      if (!r.ok) throw new Error(r.status);
+      if (!r.ok) { let m = "error " + r.status; try { m = (await r.json()).error || m; } catch (_) {} throw new Error(m); }
       const url = URL.createObjectURL(await r.blob());
       if (audio) audio.pause();
       audio = new Audio(url);
       await new Promise(res => { audio.onended = res; audio.onerror = res; audio.play().catch(res); });
       URL.revokeObjectURL(url);
       return;
-    } catch (e) { console.warn("Realistic voice failed, using browser voice", e); }
+    } catch (e) {
+      realistic = false;
+      add("note", "Realistic voice isn't working, so I'm using your computer's voice. " + e.message);
+    }
   }
   return browserSpeak(text);
 }

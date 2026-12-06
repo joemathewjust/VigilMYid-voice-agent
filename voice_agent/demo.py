@@ -114,8 +114,14 @@ def tts():
         with urllib.request.urlopen(req, timeout=30) as r:
             return Response(r.read(), mimetype="audio/mpeg")
     except urllib.error.HTTPError as e:
-        print(f"[elevenlabs error] {e.code}: {e.read()[:300]!r}", flush=True)
-        abort(502)
+        detail = e.read()[:600].decode("utf-8", "replace")
+        try:
+            d = json.loads(detail).get("detail")
+            detail = d.get("message") or d.get("status") if isinstance(d, dict) else (d or detail)
+        except ValueError:
+            pass
+        print(f"[elevenlabs error] {e.code}: {detail}", flush=True)
+        return jsonify(error=f"ElevenLabs said {e.code}: {detail}"), 502
     except urllib.error.URLError as e:
         print(f"[elevenlabs error] {e}", flush=True)
-        abort(502)
+        return jsonify(error=f"Couldn't reach ElevenLabs: {e.reason}"), 502
