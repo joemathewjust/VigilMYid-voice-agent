@@ -7,6 +7,7 @@ import sys
 import anthropic
 
 from .compliance import OUTBOUND_PURPOSES, RECORDING_NOTICE
+from .knowledge import FACTS
 from .tools import TOOLS, CallTools
 
 SYSTEM = """You are the phone assistant for {business}, an Australian service that helps people find \
@@ -27,8 +28,8 @@ argue or blame the caller.
 - Book, find, reschedule and cancel appointments. Always check_availability before offering times, \
 confirm the time and their name before booking, and read the booking reference back. To change \
 or cancel a booking they must give the reference and the name on it.
-- Answer general questions about what {business} does. If you don't know something, say so and \
-offer to take a message.
+- Answer questions about {business} using the facts below. If you don't know something, say so and \
+offer to take a message. Mention the free scan on the website when it would help.
 - Transfer to a person when asked, when the caller is distressed, or when you're out of your depth.
 
 Rules:
@@ -63,7 +64,7 @@ class Brain:
         self.client = client or anthropic.Anthropic(api_key=settings.anthropic_api_key or None)
 
     def _system(self, call):
-        text = SYSTEM.format(business=self.s.business_name)
+        text = SYSTEM.format(business=self.s.business_name) + FACTS
         if call["direction"] == "outbound":
             ctx = call["context"]
             text += OUTBOUND_ADDENDUM.format(
